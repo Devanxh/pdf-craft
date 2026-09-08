@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import type { RefObject } from 'react';
 import type { DocumentElement, DocumentModel, Rect, TextElement } from '@pdf-craft/document-model';
 import { updateElement, updateTextElement } from '@pdf-craft/editor';
 
@@ -6,7 +7,7 @@ type PageRect = Rect & { pageNumber: number };
 
 type EditorLayerProps = {
   model: DocumentModel | null;
-  stageRef: React.RefObject<HTMLDivElement | null>;
+  stageRef: RefObject<HTMLDivElement | null>;
   selectedElementId: string | null;
   onSelect: (elementId: string | null) => void;
   onModelChange: (model: DocumentModel) => void;
@@ -36,20 +37,10 @@ function nextBounds(
 ): Rect {
   const deltaX = (pointer.x - startPointer.x) / scale;
   const deltaY = (pointer.y - startPointer.y) / scale;
-  return {
-    ...element.bounds,
-    x: element.bounds.x + deltaX,
-    y: element.bounds.y + deltaY,
-  };
+  return { ...element.bounds, x: element.bounds.x + deltaX, y: element.bounds.y + deltaY };
 }
 
-export function EditorLayer({
-  model,
-  stageRef,
-  selectedElementId,
-  onSelect,
-  onModelChange,
-}: EditorLayerProps) {
+export function EditorLayer({ model, stageRef, selectedElementId, onSelect, onModelChange }: EditorLayerProps) {
   const [pageRects, setPageRects] = useState<PageRect[]>([]);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draftText, setDraftText] = useState('');
