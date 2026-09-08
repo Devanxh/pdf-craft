@@ -1,6 +1,6 @@
 # PDF Craft
 
-A privacy-first, client-side PDF editor built incrementally with Next.js and TypeScript.
+A privacy-first, client-side PDF editor built incrementally with React, Vite, and TypeScript.
 
 ## Architecture
 

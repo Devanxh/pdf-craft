@@ -33,4 +33,8 @@ Scanned documents are a separate pipeline. Pages are rendered to images, OCR pro
 
 ## Deployment
 
-The web app uses Next.js static export so it can be hosted on GitHub Pages. The repository name is used as the production base path through `NEXT_PUBLIC_BASE_PATH`.
+The web app is a Vite static build and can be hosted directly on GitHub Pages. Vite is configured with `/pdf-craft/` as the production base path because the repository is deployed as a project site.
+
+## Why Vite + React?
+
+PDF Craft is a browser-first application with no requirement for SSR, server components, API routes, or server-side data fetching. Vite keeps the application model aligned with that architecture while giving us a fast development server and a simple static production bundle.
