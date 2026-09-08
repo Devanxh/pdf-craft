@@ -1,10 +1,5 @@
-import { PDFDocument, StandardFonts, rgb, type PDFPage } from 'pdf-lib';
-import type {
-  DocumentElement,
-  DocumentModel,
-  ShapeElement,
-  TextElement,
-} from '@pdf-craft/document-model';
+import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from 'pdf-lib';
+import type { DocumentModel, ShapeElement, TextElement } from '@pdf-craft/document-model';
 
 const DEFAULT_FONT_SIZE = 12;
 
@@ -24,7 +19,7 @@ function toPdfY(pageHeight: number, y: number, height: number) {
   return pageHeight - y - height;
 }
 
-function drawText(page: PDFPage, element: TextElement) {
+function drawText(page: PDFPage, font: PDFFont, element: TextElement) {
   const { bounds, style } = element;
   const fontSize = style.fontSize || DEFAULT_FONT_SIZE;
 
@@ -34,8 +29,7 @@ function drawText(page: PDFPage, element: TextElement) {
     size: fontSize,
     color: hexToRgb(style.color),
     opacity: element.opacity,
-    font: undefined,
-    rotate: undefined,
+    font,
     maxWidth: Math.max(bounds.width, fontSize),
     lineHeight: fontSize * 1.2,
   });
@@ -71,12 +65,6 @@ function coverTextElement(page: PDFPage, element: TextElement) {
   });
 }
 
-function elementsById(model: DocumentModel) {
-  const result = new Map<string, DocumentElement>();
-  model.pages.forEach((page) => page.elements.forEach((element) => result.set(element.id, element)));
-  return result;
-}
-
 export type WritePdfOptions = {
   originalPdf: ArrayBuffer | Uint8Array;
   originalModel: DocumentModel;
@@ -85,11 +73,7 @@ export type WritePdfOptions = {
 
 export async function writePdf(options: WritePdfOptions): Promise<Uint8Array> {
   const pdf = await PDFDocument.load(options.originalPdf);
-  const originalElements = elementsById(options.originalModel);
-
-  // Embed a font once and pass it through the drawing pipeline where supported.
   const font = await pdf.embedFont(StandardFonts.Helvetica);
-  void font;
 
   options.originalModel.pages.forEach((originalPage, pageIndex) => {
     const page = pdf.getPage(pageIndex);
@@ -104,18 +88,14 @@ export async function writePdf(options: WritePdfOptions): Promise<Uint8Array> {
 
     modelPage.elements.forEach((element) => {
       switch (element.type) {
-        case 'text': {
-          // Existing elements that survived editing are redrawn; new elements have no
-          // entry in the original model and are simply added to the page.
-          drawText(page, element);
+        case 'text':
+          drawText(page, font, element);
           break;
-        }
         case 'shape':
           drawShape(page, element);
           break;
         case 'image':
         case 'annotation':
-          // Images and annotation-specific PDF primitives are intentionally deferred.
           break;
       }
     });
@@ -125,4 +105,3 @@ export async function writePdf(options: WritePdfOptions): Promise<Uint8Array> {
 }
 
 export { hexToRgb };
-export { originalElements };
