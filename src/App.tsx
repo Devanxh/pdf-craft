@@ -1,5 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { DocumentModel } from '@pdf-craft/document-model';
+import { addTextElement, removeElement } from '@pdf-craft/editor';
+import { EditorLayer } from './editor/EditorLayer';
 import { PdfViewer } from './pdf/PdfViewer';
 
 const githubUrl = 'https://github.com/Devanxh/pdf-craft';
@@ -10,7 +12,9 @@ export default function App() {
   const [zoom, setZoom] = useState(1);
   const [pageCount, setPageCount] = useState(0);
   const [documentModel, setDocumentModel] = useState<DocumentModel | null>(null);
+  const [selectedElementId, setSelectedElementId] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
+  const stageRef = useRef<HTMLDivElement>(null);
 
   const openFile = useCallback((file: File) => {
     if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) return;
@@ -20,6 +24,7 @@ export default function App() {
         setPdfData(reader.result);
         setFileName(file.name);
         setDocumentModel(null);
+        setSelectedElementId(null);
       }
     };
     reader.readAsArrayBuffer(file);
@@ -27,17 +32,30 @@ export default function App() {
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return;
       if (event.key === '+' || event.key === '=') setZoom((value) => Math.min(value + 0.1, 3));
       if (event.key === '-') setZoom((value) => Math.max(value - 0.1, 0.5));
+      if (event.key === 'Delete' || event.key === 'Backspace') {
+        setDocumentModel((model) => (model && selectedElementId ? removeElement(model, selectedElementId) : model));
+        setSelectedElementId(null);
+      }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
+  }, [selectedElementId]);
 
   const textElementCount = documentModel?.pages.reduce(
     (total, page) => total + page.elements.filter((element) => element.type === 'text').length,
     0,
   ) ?? 0;
+
+  const addText = () => {
+    if (!documentModel?.pages[0]) return;
+    const next = addTextElement(documentModel, documentModel.pages[0].id);
+    const added = next.pages[0].elements[next.pages[0].elements.length - 1];
+    setDocumentModel(next);
+    setSelectedElementId(added.id);
+  };
 
   return (
     <main className="app-shell">
@@ -50,6 +68,7 @@ export default function App() {
           <button type="button" onClick={() => setZoom((value) => Math.max(value - 0.1, 0.5))} disabled={!pdfData}>−</button>
           <span>{Math.round(zoom * 100)}%</span>
           <button type="button" onClick={() => setZoom((value) => Math.min(value + 0.1, 3))} disabled={!pdfData}>+</button>
+          <button type="button" onClick={addText} disabled={!documentModel}>Add text</button>
           <span>{pageCount ? `${pageCount} page${pageCount === 1 ? '' : 's'}` : ''}</span>
           {documentModel && <span>{textElementCount} text objects</span>}
           <a href={githubUrl} target="_blank" rel="noreferrer">Source</a>
@@ -78,12 +97,21 @@ export default function App() {
             }} />
           </label>
         )}
-        <PdfViewer
-          data={pdfData}
-          zoom={zoom}
-          onPageCountChange={setPageCount}
-          onDocumentModelChange={setDocumentModel}
-        />
+        <div className="editor-stage" ref={stageRef}>
+          <PdfViewer
+            data={pdfData}
+            zoom={zoom}
+            onPageCountChange={setPageCount}
+            onDocumentModelChange={setDocumentModel}
+          />
+          <EditorLayer
+            model={documentModel}
+            stageRef={stageRef}
+            selectedElementId={selectedElementId}
+            onSelect={setSelectedElementId}
+            onModelChange={setDocumentModel}
+          />
+        </div>
       </section>
     </main>
   );
