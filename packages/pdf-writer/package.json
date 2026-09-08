@@ -1,0 +1,12 @@
+{
+  "name": "@pdf-craft/pdf-writer",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "dependencies": {
+    "@pdf-craft/document-model": "workspace:*",
+    "pdf-lib": "^1.17.1"
+  }
+}
