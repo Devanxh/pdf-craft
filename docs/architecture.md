@@ -16,6 +16,26 @@ PDF → parse → DocumentModel → edit → DocumentModel → write → PDF
 
 HTML/DOM is an interaction surface, not the canonical document format.
 
+## Document model
+
+`@pdf-craft/document-model` owns the editor-neutral representation. It is deliberately serializable and framework-independent.
+
+```text
+DocumentModel
+ ├── metadata
+ └── pages[]
+      ├── width / height / rotation
+      └── elements[]
+           ├── text
+           ├── image
+           ├── shape
+           └── annotation
+```
+
+Every element has a stable ID, PDF-space bounds, transform, and opacity. Type-specific data is kept on the element itself so the editor and PDF writer do not need to infer meaning from DOM nodes.
+
+The model is versioned (`version: 1`) from the beginning. Serialized models are validated at the package boundary before being accepted back into the application.
+
 ## Existing text editing strategy
 
 The first export implementation can use a conservative overlay strategy: cover the original text region and draw replacement text at the same PDF coordinates. This avoids pretending that arbitrary PDF content streams are easy to rewrite. A deeper content-stream editor can replace this strategy later.

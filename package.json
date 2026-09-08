@@ -7,7 +7,7 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "lint": "eslint .",
-    "typecheck": "tsc -b --pretty false",
+    "typecheck": "tsc -b --pretty false && tsc -p packages/document-model/tsconfig.json",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },
