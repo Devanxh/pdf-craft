@@ -12,6 +12,8 @@
     "format:check": "prettier --check ."
   },
   "dependencies": {
+    "@pdf-craft/document-model": "workspace:*",
+    "@pdf-craft/pdf-parser": "workspace:*",
     "pdfjs-dist": "^5.4.54",
     "react": "^19.1.0",
     "react-dom": "^19.1.0"
