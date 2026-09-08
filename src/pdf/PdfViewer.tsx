@@ -1,18 +1,22 @@
 import { useEffect, useRef, useState } from 'react';
 import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist';
+import type { DocumentModel } from '@pdf-craft/document-model';
+import { parsePdfDocument } from '@pdf-craft/pdf-parser';
 import { pdfjsLib } from './pdfjs';
 
 type PdfViewerProps = {
   data: ArrayBuffer | null;
   zoom: number;
   onPageCountChange?: (count: number) => void;
+  onDocumentModelChange?: (model: DocumentModel | null) => void;
 };
 
-export function PdfViewer({ data, zoom, onPageCountChange }: PdfViewerProps) {
+export function PdfViewer({ data, zoom, onPageCountChange, onDocumentModelChange }: PdfViewerProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [document, setDocument] = useState<PDFDocumentProxy | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [parsing, setParsing] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -21,26 +25,42 @@ export function PdfViewer({ data, zoom, onPageCountChange }: PdfViewerProps) {
     if (!data) {
       setDocument(null);
       setError(null);
+      setParsing(false);
       onPageCountChange?.(0);
+      onDocumentModelChange?.(null);
       return;
     }
 
     setLoading(true);
     setError(null);
+    setParsing(true);
 
     loadingTask = pdfjsLib.getDocument({ data: new Uint8Array(data) });
     loadingTask.promise
-      .then((loadedDocument) => {
+      .then(async (loadedDocument) => {
         if (cancelled) {
           void loadedDocument.destroy();
           return;
         }
+
         setDocument(loadedDocument);
         onPageCountChange?.(loadedDocument.numPages);
+
+        try {
+          const model = await parsePdfDocument(loadedDocument);
+          if (!cancelled) onDocumentModelChange?.(model);
+        } catch (reason: unknown) {
+          if (!cancelled) {
+            setError(reason instanceof Error ? `Could not parse PDF text: ${reason.message}` : 'Could not parse PDF text.');
+          }
+        } finally {
+          if (!cancelled) setParsing(false);
+        }
       })
       .catch((reason: unknown) => {
         if (!cancelled) {
           setError(reason instanceof Error ? reason.message : 'Unable to open this PDF.');
+          setParsing(false);
         }
       })
       .finally(() => {
@@ -49,9 +69,10 @@ export function PdfViewer({ data, zoom, onPageCountChange }: PdfViewerProps) {
 
     return () => {
       cancelled = true;
+      onDocumentModelChange?.(null);
       void loadingTask?.destroy();
     };
-  }, [data, onPageCountChange]);
+  }, [data, onDocumentModelChange, onPageCountChange]);
 
   useEffect(() => {
     if (!document || !containerRef.current) return;
@@ -114,5 +135,10 @@ export function PdfViewer({ data, zoom, onPageCountChange }: PdfViewerProps) {
     return <div className="viewer-error">{error}</div>;
   }
 
-  return <div ref={containerRef} className="pdf-viewer" aria-label="PDF pages" />;
+  return (
+    <>
+      {parsing && <div className="viewer-status">Extracting editable text…</div>}
+      <div ref={containerRef} className="pdf-viewer" aria-label="PDF pages" />
+    </>
+  );
 }
