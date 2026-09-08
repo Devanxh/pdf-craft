@@ -28,17 +28,19 @@ function measurePages(stage: HTMLDivElement, model: DocumentModel): PageRect[] {
   });
 }
 
-function updateBoundsFromPointer(
+function nextBounds(
   element: DocumentElement,
-  pageRect: PageRect,
-  pointerX: number,
-  pointerY: number,
-  origin: { x: number; y: number },
+  scale: number,
+  startPointer: { x: number; y: number },
+  pointer: { x: number; y: number },
 ): Rect {
-  const scaleX = pageRect.width / Math.max(pageRect.width, 1);
-  const deltaX = (pointerX - origin.x) / Math.max(scaleX, 0.0001);
-  const deltaY = (pointerY - origin.y) / Math.max(pageRect.height / Math.max(pageRect.height, 1), 0.0001);
-  return { ...element.bounds, x: element.bounds.x + deltaX, y: element.bounds.y + deltaY };
+  const deltaX = (pointer.x - startPointer.x) / scale;
+  const deltaY = (pointer.y - startPointer.y) / scale;
+  return {
+    ...element.bounds,
+    x: element.bounds.x + deltaX,
+    y: element.bounds.y + deltaY,
+  };
 }
 
 export function EditorLayer({
@@ -72,6 +74,12 @@ export function EditorLayer({
       resizeObserver.disconnect();
     };
   }, [model, stageRef]);
+
+  useEffect(() => {
+    if (editingId && !model?.pages.some((page) => page.elements.some((element) => element.id === editingId))) {
+      setEditingId(null);
+    }
+  }, [editingId, model]);
 
   if (!model) return null;
 
@@ -127,21 +135,15 @@ export function EditorLayer({
                   onPointerDown={(event) => {
                     event.stopPropagation();
                     onSelect(element.id);
+                    if (isEditing) return;
 
-                    if (isEditing || element.type === 'text') return;
-
-                    const startX = event.clientX;
-                    const startY = event.clientY;
-                    const original = element.bounds;
+                    const startPointer = { x: event.clientX, y: event.clientY };
                     const onMove = (moveEvent: PointerEvent) => {
-                      const nextBounds = updateBoundsFromPointer(
-                        element,
-                        pageRect,
-                        moveEvent.clientX,
-                        moveEvent.clientY,
-                        { x: startX, y: startY },
-                      );
-                      onModelChange(updateElement(model, element.id, { bounds: nextBounds }));
+                      const bounds = nextBounds(element, scale, startPointer, {
+                        x: moveEvent.clientX,
+                        y: moveEvent.clientY,
+                      });
+                      onModelChange(updateElement(model, element.id, { bounds }));
                     };
                     const onUp = () => {
                       window.removeEventListener('pointermove', onMove);
@@ -149,9 +151,9 @@ export function EditorLayer({
                     };
                     window.addEventListener('pointermove', onMove);
                     window.addEventListener('pointerup', onUp);
-                    void original;
                   }}
-                  onDoubleClick={() => {
+                  onDoubleClick={(event) => {
+                    event.stopPropagation();
                     if (element.type === 'text') startEditing(element);
                   }}
                 >
