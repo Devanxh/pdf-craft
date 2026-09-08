@@ -15,6 +15,7 @@ export function PdfViewer({ data, zoom, onPageCountChange, onDocumentModelChange
   const containerRef = useRef<HTMLDivElement>(null);
   const [document, setDocument] = useState<PDFDocumentProxy | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [parseError, setParseError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [parsing, setParsing] = useState(false);
 
@@ -25,6 +26,7 @@ export function PdfViewer({ data, zoom, onPageCountChange, onDocumentModelChange
     if (!data) {
       setDocument(null);
       setError(null);
+      setParseError(null);
       setParsing(false);
       onPageCountChange?.(0);
       onDocumentModelChange?.(null);
@@ -33,6 +35,7 @@ export function PdfViewer({ data, zoom, onPageCountChange, onDocumentModelChange
 
     setLoading(true);
     setError(null);
+    setParseError(null);
     setParsing(true);
 
     loadingTask = pdfjsLib.getDocument({ data: new Uint8Array(data) });
@@ -51,7 +54,11 @@ export function PdfViewer({ data, zoom, onPageCountChange, onDocumentModelChange
           if (!cancelled) onDocumentModelChange?.(model);
         } catch (reason: unknown) {
           if (!cancelled) {
-            setError(reason instanceof Error ? `Could not parse PDF text: ${reason.message}` : 'Could not parse PDF text.');
+            setParseError(
+              reason instanceof Error
+                ? `Could not extract editable text: ${reason.message}`
+                : 'Could not extract editable text.',
+            );
           }
         } finally {
           if (!cancelled) setParsing(false);
@@ -138,6 +145,7 @@ export function PdfViewer({ data, zoom, onPageCountChange, onDocumentModelChange
   return (
     <>
       {parsing && <div className="viewer-status">Extracting editable text…</div>}
+      {parseError && <div className="viewer-warning">{parseError}</div>}
       <div ref={containerRef} className="pdf-viewer" aria-label="PDF pages" />
     </>
   );
