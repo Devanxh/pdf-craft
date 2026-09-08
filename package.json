@@ -1,7 +1,10 @@
 {
   "name": "pdf-craft",
   "private": true,
-  "packageManager": "pnpm@10.33.4",
+  "workspaces": [
+    "apps/web",
+    "packages/*"
+  ],
   "engines": {
     "node": ">=20.19.0"
   },
@@ -15,10 +18,10 @@
     "format:check": "prettier --check ."
   },
   "dependencies": {
-    "@pdf-craft/document-model": "workspace:*",
-    "@pdf-craft/editor": "workspace:*",
-    "@pdf-craft/pdf-parser": "workspace:*",
-    "@pdf-craft/pdf-writer": "workspace:*",
+    "@pdf-craft/document-model": "0.0.0",
+    "@pdf-craft/editor": "0.0.0",
+    "@pdf-craft/pdf-parser": "0.0.0",
+    "@pdf-craft/pdf-writer": "0.0.0",
     "pdfjs-dist": "^5.4.54",
     "react": "^19.1.0",
     "react-dom": "^19.1.0"
