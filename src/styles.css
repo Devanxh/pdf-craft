@@ -1,76 +1,33 @@
-* {
-  box-sizing: border-box;
-}
+* { box-sizing: border-box; }
+html, body, #root { min-height: 100%; }
+body { margin: 0; font-family: Arial, Helvetica, sans-serif; background: #eef0f3; color: #171717; }
+button, a, input { font: inherit; }
 
-html,
-body,
-#root {
-  min-height: 100%;
-}
+.app-shell { min-height: 100vh; display: flex; flex-direction: column; }
+.toolbar { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 12px 20px; background: #fff; border-bottom: 1px solid #d9dce1; }
+.eyebrow { margin: 0 0 3px; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.toolbar strong { font-size: 14px; }
+.toolbar-actions { display: flex; align-items: center; gap: 10px; }
+.toolbar-actions button { width: 32px; height: 32px; border: 1px solid #cdd1d7; border-radius: 6px; background: #fff; cursor: pointer; }
+.toolbar-actions button:disabled { opacity: .4; cursor: not-allowed; }
+.toolbar-actions span { font-size: 13px; min-width: 48px; text-align: center; }
+.toolbar-actions a { color: inherit; font-size: 13px; margin-left: 8px; }
 
-body {
-  margin: 0;
-  font-family: Arial, Helvetica, sans-serif;
-  background: #f4f5f7;
-  color: #171717;
-}
+.upload-zone { position: relative; flex: 1; min-height: calc(100vh - 65px); overflow: auto; padding: 40px 24px 80px; }
+.upload-zone.is-dragging { outline: 3px dashed #777; outline-offset: -12px; }
+.upload-prompt { width: min(560px, 100%); min-height: 180px; margin: 80px auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; border: 2px dashed #c4c8ce; border-radius: 14px; background: #fff; cursor: pointer; }
+.upload-prompt span:first-child { font-size: 20px; font-weight: 700; }
+.upload-prompt span:nth-child(2) { color: #666; font-size: 14px; }
+.upload-prompt input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 
-button,
-a {
-  font: inherit;
-}
+.pdf-viewer { display: flex; flex-direction: column; align-items: center; gap: 24px; }
+.pdf-page-shell { background: #fff; box-shadow: 0 3px 16px rgba(0,0,0,.12); line-height: 0; }
+.pdf-page-canvas { display: block; }
+.viewer-empty, .viewer-status, .viewer-error { width: min(560px, 100%); margin: 80px auto; padding: 40px; text-align: center; border-radius: 12px; background: #fff; color: #666; }
+.viewer-error { color: #9b1c1c; }
 
-.page-shell {
-  min-height: 100vh;
-  display: grid;
-  place-items: center;
-  padding: 48px 24px;
-}
-
-.hero {
-  width: min(960px, 100%);
-}
-
-.eyebrow {
-  margin: 0 0 8px;
-  font-size: 14px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-h1 {
-  margin: 0 0 16px;
-  font-size: clamp(40px, 7vw, 64px);
-  line-height: 1.05;
-}
-
-.description {
-  max-width: 680px;
-  margin: 0;
-  font-size: 18px;
-  line-height: 1.6;
-  color: #555;
-}
-
-.actions {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  margin-top: 32px;
-}
-
-.actions button,
-.actions a {
-  padding: 12px 18px;
-  border-radius: 8px;
-}
-
-.actions button {
-  border: 0;
-  cursor: not-allowed;
-}
-
-.actions a {
-  color: inherit;
+@media (max-width: 640px) {
+  .toolbar { align-items: flex-start; }
+  .toolbar-actions { flex-wrap: wrap; justify-content: flex-end; }
+  .upload-zone { padding-inline: 12px; }
 }
