@@ -7,11 +7,13 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "lint": "eslint .",
-    "typecheck": "tsc -b --pretty false && tsc -p packages/document-model/tsconfig.json",
+    "typecheck": "tsc -b --pretty false && tsc -p packages/document-model/tsconfig.json && tsc -p packages/pdf-parser/tsconfig.json",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },
   "dependencies": {
+    "@pdf-craft/document-model": "workspace:*",
+    "@pdf-craft/pdf-parser": "workspace:*",
     "pdfjs-dist": "^5.4.54",
     "react": "^19.1.0",
     "react-dom": "^19.1.0"

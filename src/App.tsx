@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import type { DocumentModel } from '@pdf-craft/document-model';
 import { PdfViewer } from './pdf/PdfViewer';
 
 const githubUrl = 'https://github.com/Devanxh/pdf-craft';
@@ -8,6 +9,7 @@ export default function App() {
   const [fileName, setFileName] = useState<string | null>(null);
   const [zoom, setZoom] = useState(1);
   const [pageCount, setPageCount] = useState(0);
+  const [documentModel, setDocumentModel] = useState<DocumentModel | null>(null);
   const [isDragging, setIsDragging] = useState(false);
 
   const openFile = useCallback((file: File) => {
@@ -17,6 +19,7 @@ export default function App() {
       if (reader.result instanceof ArrayBuffer) {
         setPdfData(reader.result);
         setFileName(file.name);
+        setDocumentModel(null);
       }
     };
     reader.readAsArrayBuffer(file);
@@ -31,6 +34,11 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
+  const textElementCount = documentModel?.pages.reduce(
+    (total, page) => total + page.elements.filter((element) => element.type === 'text').length,
+    0,
+  ) ?? 0;
+
   return (
     <main className="app-shell">
       <header className="toolbar">
@@ -43,6 +51,7 @@ export default function App() {
           <span>{Math.round(zoom * 100)}%</span>
           <button type="button" onClick={() => setZoom((value) => Math.min(value + 0.1, 3))} disabled={!pdfData}>+</button>
           <span>{pageCount ? `${pageCount} page${pageCount === 1 ? '' : 's'}` : ''}</span>
+          {documentModel && <span>{textElementCount} text objects</span>}
           <a href={githubUrl} target="_blank" rel="noreferrer">Source</a>
         </div>
       </header>
@@ -69,7 +78,12 @@ export default function App() {
             }} />
           </label>
         )}
-        <PdfViewer data={pdfData} zoom={zoom} onPageCountChange={setPageCount} />
+        <PdfViewer
+          data={pdfData}
+          zoom={zoom}
+          onPageCountChange={setPageCount}
+          onDocumentModelChange={setDocumentModel}
+        />
       </section>
     </main>
   );
