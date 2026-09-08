@@ -19,6 +19,32 @@ export default function App() {
   const [isExporting, setIsExporting] = useState(false);
   const stageRef = useRef<HTMLDivElement>(null);
 
+  const exportPdf = useCallback(async () => {
+    if (!pdfData || !documentModel || !originalModel || isExporting) return;
+
+    setIsExporting(true);
+    try {
+      const bytes = await writePdf({
+        originalPdf: pdfData,
+        originalModel,
+        currentModel: documentModel,
+      });
+      const blobBytes = Uint8Array.from(bytes);
+      const blob = new Blob([blobBytes.buffer], { type: 'application/pdf' });
+      const url = URL.createObjectURL(blob);
+      const link = window.document.createElement('a');
+      link.href = url;
+      link.download = fileName?.replace(/\.pdf$/i, '') + '-edited.pdf' || 'pdf-craft-edited.pdf';
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch (reason) {
+      const message = reason instanceof Error ? reason.message : 'Unable to export PDF.';
+      window.alert(message);
+    } finally {
+      setIsExporting(false);
+    }
+  }, [documentModel, fileName, isExporting, originalModel, pdfData]);
+
   const openFile = useCallback((file: File) => {
     if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) return;
     const reader = new FileReader();
@@ -50,7 +76,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  });
+  }, [exportPdf, selectedElementId]);
 
   const textElementCount = documentModel?.pages.reduce(
     (total, page) => total + page.elements.filter((element) => element.type === 'text').length,
@@ -64,31 +90,6 @@ export default function App() {
     setDocumentModel(next);
     setSelectedElementId(added.id);
   };
-
-  const exportPdf = useCallback(async () => {
-    if (!pdfData || !documentModel || !originalModel || isExporting) return;
-
-    setIsExporting(true);
-    try {
-      const bytes = await writePdf({
-        originalPdf: pdfData,
-        originalModel,
-        currentModel: documentModel,
-      });
-      const blob = new Blob([bytes], { type: 'application/pdf' });
-      const url = URL.createObjectURL(blob);
-      const link = window.document.createElement('a');
-      link.href = url;
-      link.download = fileName?.replace(/\.pdf$/i, '') + '-edited.pdf' || 'pdf-craft-edited.pdf';
-      link.click();
-      URL.revokeObjectURL(url);
-    } catch (reason) {
-      const message = reason instanceof Error ? reason.message : 'Unable to export PDF.';
-      window.alert(message);
-    } finally {
-      setIsExporting(false);
-    }
-  }, [documentModel, fileName, isExporting, originalModel, pdfData]);
 
   return (
     <main className="app-shell">
@@ -140,7 +141,7 @@ export default function App() {
             onPageCountChange={setPageCount}
             onDocumentModelChange={(model) => {
               setDocumentModel(model);
-              if (model) setOriginalModel(model);
+              setOriginalModel((current) => current ?? model);
             }}
           />
           <EditorLayer
