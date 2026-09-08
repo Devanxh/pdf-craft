@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { DocumentModel } from '@pdf-craft/document-model';
 import { addTextElement, removeElement } from '@pdf-craft/editor';
+import { writePdf } from '@pdf-craft/pdf-writer';
 import { EditorLayer } from './editor/EditorLayer';
 import { PdfViewer } from './pdf/PdfViewer';
 
@@ -12,8 +13,10 @@ export default function App() {
   const [zoom, setZoom] = useState(1);
   const [pageCount, setPageCount] = useState(0);
   const [documentModel, setDocumentModel] = useState<DocumentModel | null>(null);
+  const [originalModel, setOriginalModel] = useState<DocumentModel | null>(null);
   const [selectedElementId, setSelectedElementId] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
   const stageRef = useRef<HTMLDivElement>(null);
 
   const openFile = useCallback((file: File) => {
@@ -24,6 +27,7 @@ export default function App() {
         setPdfData(reader.result);
         setFileName(file.name);
         setDocumentModel(null);
+        setOriginalModel(null);
         setSelectedElementId(null);
       }
     };
@@ -39,10 +43,14 @@ export default function App() {
         setDocumentModel((model) => (model && selectedElementId ? removeElement(model, selectedElementId) : model));
         setSelectedElementId(null);
       }
+      if ((event.metaKey || event.ctrlKey) && event.key === 's') {
+        event.preventDefault();
+        void exportPdf();
+      }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [selectedElementId]);
+  });
 
   const textElementCount = documentModel?.pages.reduce(
     (total, page) => total + page.elements.filter((element) => element.type === 'text').length,
@@ -57,6 +65,31 @@ export default function App() {
     setSelectedElementId(added.id);
   };
 
+  const exportPdf = useCallback(async () => {
+    if (!pdfData || !documentModel || !originalModel || isExporting) return;
+
+    setIsExporting(true);
+    try {
+      const bytes = await writePdf({
+        originalPdf: pdfData,
+        originalModel,
+        currentModel: documentModel,
+      });
+      const blob = new Blob([bytes], { type: 'application/pdf' });
+      const url = URL.createObjectURL(blob);
+      const link = window.document.createElement('a');
+      link.href = url;
+      link.download = fileName?.replace(/\.pdf$/i, '') + '-edited.pdf' || 'pdf-craft-edited.pdf';
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch (reason) {
+      const message = reason instanceof Error ? reason.message : 'Unable to export PDF.';
+      window.alert(message);
+    } finally {
+      setIsExporting(false);
+    }
+  }, [documentModel, fileName, isExporting, originalModel, pdfData]);
+
   return (
     <main className="app-shell">
       <header className="toolbar">
@@ -69,6 +102,9 @@ export default function App() {
           <span>{Math.round(zoom * 100)}%</span>
           <button type="button" onClick={() => setZoom((value) => Math.min(value + 0.1, 3))} disabled={!pdfData}>+</button>
           <button type="button" onClick={addText} disabled={!documentModel}>Add text</button>
+          <button type="button" onClick={() => void exportPdf()} disabled={!documentModel || !originalModel || isExporting}>
+            {isExporting ? 'Exporting…' : 'Export PDF'}
+          </button>
           <span>{pageCount ? `${pageCount} page${pageCount === 1 ? '' : 's'}` : ''}</span>
           {documentModel && <span>{textElementCount} text objects</span>}
           <a href={githubUrl} target="_blank" rel="noreferrer">Source</a>
@@ -102,7 +138,10 @@ export default function App() {
             data={pdfData}
             zoom={zoom}
             onPageCountChange={setPageCount}
-            onDocumentModelChange={setDocumentModel}
+            onDocumentModelChange={(model) => {
+              setDocumentModel(model);
+              if (model) setOriginalModel(model);
+            }}
           />
           <EditorLayer
             model={documentModel}
