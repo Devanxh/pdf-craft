@@ -1,5 +1,6 @@
-import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from 'pdf-lib';
+import { PDFDocument, rgb, type PDFPage } from 'pdf-lib';
 import type { DocumentModel, ShapeElement, TextElement } from '@pdf-craft/document-model';
+import { getFont } from './fonts';
 
 const DEFAULT_FONT_SIZE = 12;
 
@@ -19,9 +20,10 @@ function toPdfY(pageHeight: number, y: number, height: number) {
   return pageHeight - y - height;
 }
 
-function drawText(page: PDFPage, font: PDFFont, element: TextElement) {
+async function drawText(pdf: PDFDocument, page: PDFPage, element: TextElement) {
   const { bounds, style } = element;
   const fontSize = style.fontSize || DEFAULT_FONT_SIZE;
+  const font = await getFont(pdf, style);
 
   page.drawText(element.text, {
     x: bounds.x,
@@ -73,33 +75,36 @@ export type WritePdfOptions = {
 
 export async function writePdf(options: WritePdfOptions): Promise<Uint8Array> {
   const pdf = await PDFDocument.load(options.originalPdf);
-  const font = await pdf.embedFont(StandardFonts.Helvetica);
+
+  if (pdf.getPageCount() !== options.originalModel.pages.length || pdf.getPageCount() !== options.currentModel.pages.length) {
+    throw new Error('PDF page count does not match the document model.');
+  }
 
   options.originalModel.pages.forEach((originalPage, pageIndex) => {
     const page = pdf.getPage(pageIndex);
-
     originalPage.elements.forEach((element) => {
       if (element.type === 'text') coverTextElement(page, element);
     });
   });
 
-  options.currentModel.pages.forEach((modelPage, pageIndex) => {
+  for (const [pageIndex, modelPage] of options.currentModel.pages.entries()) {
     const page = pdf.getPage(pageIndex);
 
-    modelPage.elements.forEach((element) => {
+    for (const element of modelPage.elements) {
       switch (element.type) {
         case 'text':
-          drawText(page, font, element);
+          await drawText(pdf, page, element);
           break;
         case 'shape':
           drawShape(page, element);
           break;
         case 'image':
         case 'annotation':
+          // Images and annotation-specific PDF primitives are deferred to later milestones.
           break;
       }
-    });
-  });
+    }
+  }
 
   return pdf.save();
 }
