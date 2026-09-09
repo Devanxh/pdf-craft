@@ -15,9 +15,10 @@ type EditorLayerProps = {
 };
 
 function measurePages(stage: HTMLDivElement, model: DocumentModel): PageRect[] {
+  const stageRect = stage.getBoundingClientRect();
+
   return model.pages.map((page, index) => {
     const shell = stage.querySelector<HTMLElement>(`[data-page-number="${index + 1}"]`);
-    const stageRect = stage.getBoundingClientRect();
     const shellRect = shell?.getBoundingClientRect();
 
     return {
@@ -63,22 +64,27 @@ export function EditorLayer({
   const [draftText, setDraftText] = useState('');
 
   useEffect(() => {
-    if (!stageRef.current || !model) {
+    const stage = stageRef.current;
+    if (!stage || !model) {
       setPageRects([]);
       return;
     }
 
-    const stage = stageRef.current;
-    const refresh = () => setPageRects(measurePages(stage, model));
+    let frame = 0;
+    const refresh = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        setPageRects(measurePages(stage, model));
+      });
+    };
+
     refresh();
 
-    const observer = new MutationObserver(refresh);
-    observer.observe(stage, { childList: true, subtree: true });
     const resizeObserver = new ResizeObserver(refresh);
     resizeObserver.observe(stage);
 
     return () => {
-      observer.disconnect();
+      cancelAnimationFrame(frame);
       resizeObserver.disconnect();
     };
   }, [model, stageRef]);
