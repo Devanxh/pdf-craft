@@ -38,7 +38,10 @@ export function PdfViewer({ data, zoom, onPageCountChange, onDocumentModelChange
     setParseError(null);
     setParsing(true);
 
-    loadingTask = pdfjsLib.getDocument({ data: new Uint8Array(data) });
+    // PDF.js may transfer the supplied ArrayBuffer to its worker. Clone the
+    // React-owned upload buffer so it remains reusable by the rest of the app.
+    const pdfData = new Uint8Array(data.slice(0));
+    loadingTask = pdfjsLib.getDocument({ data: pdfData });
     loadingTask.promise
       .then(async (loadedDocument) => {
         if (cancelled) {
