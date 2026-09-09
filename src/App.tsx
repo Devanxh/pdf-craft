@@ -148,6 +148,7 @@ export default function App() {
           />
           <EditorLayer
             model={documentModel}
+            originalModel={originalModel}
             stageRef={stageRef}
             selectedElementId={selectedElementId}
             onSelect={setSelectedElementId}

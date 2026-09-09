@@ -27,11 +27,13 @@ export function PdfViewer({ data, zoom, onPageCountChange, onDocumentModelChange
       setDocument(null);
       setError(null);
       setParseError(null);
+      setLoading(false);
       setParsing(false);
       onPageCountChange?.(0);
       return;
     }
 
+    setDocument(null);
     setLoading(true);
     setError(null);
     setParseError(null);
@@ -41,6 +43,7 @@ export function PdfViewer({ data, zoom, onPageCountChange, onDocumentModelChange
     // application-owned buffer so it remains valid for export and future reads.
     const pdfData = new Uint8Array(data.slice(0));
     loadingTask = pdfjsLib.getDocument({ data: pdfData });
+
     loadingTask.promise
       .then(async (loadedDocument) => {
         if (cancelled) {
@@ -49,6 +52,7 @@ export function PdfViewer({ data, zoom, onPageCountChange, onDocumentModelChange
         }
 
         setDocument(loadedDocument);
+        setLoading(false);
         onPageCountChange?.(loadedDocument.numPages);
 
         try {
@@ -69,11 +73,9 @@ export function PdfViewer({ data, zoom, onPageCountChange, onDocumentModelChange
       .catch((reason: unknown) => {
         if (!cancelled) {
           setError(reason instanceof Error ? reason.message : 'Unable to open this PDF.');
+          setLoading(false);
           setParsing(false);
         }
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
       });
 
     return () => {
@@ -83,7 +85,7 @@ export function PdfViewer({ data, zoom, onPageCountChange, onDocumentModelChange
   }, [data, onDocumentModelChange, onPageCountChange]);
 
   useEffect(() => {
-    if (!document || !containerRef.current) return;
+    if (!document || !containerRef.current || loading) return;
 
     const container = containerRef.current;
     container.replaceChildren();
@@ -135,14 +137,10 @@ export function PdfViewer({ data, zoom, onPageCountChange, onDocumentModelChange
     return () => {
       cancelled = true;
     };
-  }, [document, zoom]);
+  }, [document, zoom, loading]);
 
   if (!data) {
     return <div className="viewer-empty">Upload a PDF to start editing.</div>;
-  }
-
-  if (loading) {
-    return <div className="viewer-status">Loading PDF…</div>;
   }
 
   if (error) {
@@ -151,7 +149,8 @@ export function PdfViewer({ data, zoom, onPageCountChange, onDocumentModelChange
 
   return (
     <>
-      {parsing && <div className="viewer-status">Extracting editable text…</div>}
+      {loading && <div className="viewer-status">Loading PDF…</div>}
+      {parsing && !loading && <div className="viewer-status">Extracting editable text…</div>}
       {parseError && <div className="viewer-warning">{parseError}</div>}
       <div ref={containerRef} className="pdf-viewer" aria-label="PDF pages" />
     </>
