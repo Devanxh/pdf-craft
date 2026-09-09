@@ -29,7 +29,6 @@ export function PdfViewer({ data, zoom, onPageCountChange, onDocumentModelChange
       setParseError(null);
       setParsing(false);
       onPageCountChange?.(0);
-      onDocumentModelChange?.(null);
       return;
     }
 
@@ -39,7 +38,7 @@ export function PdfViewer({ data, zoom, onPageCountChange, onDocumentModelChange
     setParsing(true);
 
     // PDF.js may transfer the supplied ArrayBuffer to its worker. Clone the
-    // React-owned upload buffer so it remains reusable by the rest of the app.
+    // application-owned buffer so it remains valid for export and future reads.
     const pdfData = new Uint8Array(data.slice(0));
     loadingTask = pdfjsLib.getDocument({ data: pdfData });
     loadingTask.promise
@@ -79,7 +78,6 @@ export function PdfViewer({ data, zoom, onPageCountChange, onDocumentModelChange
 
     return () => {
       cancelled = true;
-      onDocumentModelChange?.(null);
       void loadingTask?.destroy();
     };
   }, [data, onDocumentModelChange, onPageCountChange]);
@@ -122,9 +120,15 @@ export function PdfViewer({ data, zoom, onPageCountChange, onDocumentModelChange
     };
 
     void (async () => {
-      for (let pageNumber = 1; pageNumber <= document.numPages; pageNumber += 1) {
-        if (cancelled) return;
-        await renderPage(pageNumber);
+      try {
+        for (let pageNumber = 1; pageNumber <= document.numPages; pageNumber += 1) {
+          if (cancelled) return;
+          await renderPage(pageNumber);
+        }
+      } catch (reason: unknown) {
+        if (!cancelled) {
+          setError(reason instanceof Error ? reason.message : 'Unable to render this PDF.');
+        }
       }
     })();
 
