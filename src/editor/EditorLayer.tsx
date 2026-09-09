@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import type { RefObject } from 'react';
 import type { DocumentElement, DocumentModel, Rect, TextElement } from '@pdf-craft/document-model';
-import { updateElement, updateTextElement } from '@pdf-craft/editor';
+import { areElementsEqual, updateElement, updateTextElement } from '@pdf-craft/editor';
 
 type PageRect = Rect & { pageNumber: number };
 
 type EditorLayerProps = {
   model: DocumentModel | null;
+  originalModel: DocumentModel | null;
   stageRef: RefObject<HTMLDivElement | null>;
   selectedElementId: string | null;
   onSelect: (elementId: string | null) => void;
@@ -40,7 +41,19 @@ function nextBounds(
   return { ...element.bounds, x: element.bounds.x + deltaX, y: element.bounds.y + deltaY };
 }
 
-export function EditorLayer({ model, stageRef, selectedElementId, onSelect, onModelChange }: EditorLayerProps) {
+function isElementModified(originalModel: DocumentModel | null, pageIndex: number, element: DocumentElement) {
+  const original = originalModel?.pages[pageIndex]?.elements.find((candidate) => candidate.id === element.id);
+  return !original || !areElementsEqual(original, element);
+}
+
+export function EditorLayer({
+  model,
+  originalModel,
+  stageRef,
+  selectedElementId,
+  onSelect,
+  onModelChange,
+}: EditorLayerProps) {
   const [pageRects, setPageRects] = useState<PageRect[]>([]);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draftText, setDraftText] = useState('');
@@ -106,6 +119,7 @@ export function EditorLayer({ model, stageRef, selectedElementId, onSelect, onMo
           >
             {page.elements.map((element) => {
               const selected = selectedElementId === element.id;
+              const modified = isElementModified(originalModel, pageIndex, element);
               const isEditing = editingId === element.id && element.type === 'text';
               const width = element.bounds.width * scale;
               const height = element.bounds.height * scale;
@@ -113,7 +127,7 @@ export function EditorLayer({ model, stageRef, selectedElementId, onSelect, onMo
               return (
                 <div
                   key={element.id}
-                  className={`editor-element ${selected ? 'is-selected' : ''}`}
+                  className={`editor-element ${selected ? 'is-selected' : ''} ${modified ? 'is-modified' : ''}`}
                   style={{
                     left: element.bounds.x * scale,
                     top: element.bounds.y * scale,
@@ -169,26 +183,22 @@ export function EditorLayer({ model, stageRef, selectedElementId, onSelect, onMo
                         textAlign: element.style.align,
                       }}
                     />
-                  ) : (
+                  ) : modified && element.type === 'text' ? (
                     <span
-                      className="editor-text-preview"
-                      style={
-                        element.type === 'text'
-                          ? {
-                              fontFamily: element.style.fontFamily,
-                              fontSize: element.style.fontSize * scale,
-                              fontWeight: element.style.fontWeight,
-                              fontStyle: element.style.italic ? 'italic' : 'normal',
-                              color: element.style.color,
-                              textDecoration: element.style.underline ? 'underline' : 'none',
-                              textAlign: element.style.align,
-                            }
-                          : undefined
-                      }
+                      className="editor-text-change-preview"
+                      style={{
+                        fontFamily: element.style.fontFamily,
+                        fontSize: element.style.fontSize * scale,
+                        fontWeight: element.style.fontWeight,
+                        fontStyle: element.style.italic ? 'italic' : 'normal',
+                        color: element.style.color,
+                        textDecoration: element.style.underline ? 'underline' : 'none',
+                        textAlign: element.style.align,
+                      }}
                     >
-                      {element.type === 'text' ? element.text : ''}
+                      {element.text}
                     </span>
-                  )}
+                  ) : null}
                 </div>
               );
             })}
