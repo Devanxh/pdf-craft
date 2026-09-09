@@ -34,7 +34,7 @@ export default function App() {
       const url = URL.createObjectURL(blob);
       const link = window.document.createElement('a');
       link.href = url;
-      link.download = fileName?.replace(/\.pdf$/i, '') + '-edited.pdf' || 'pdf-craft-edited.pdf';
+      link.download = `${fileName?.replace(/\.pdf$/i, '') ?? 'pdf-craft'}-edited.pdf`;
       link.click();
       URL.revokeObjectURL(url);
     } catch (reason) {
@@ -58,6 +58,11 @@ export default function App() {
       }
     };
     reader.readAsArrayBuffer(file);
+  }, []);
+
+  const handleDocumentModelChange = useCallback((model: DocumentModel | null) => {
+    setDocumentModel(model);
+    setOriginalModel((current) => (model ? current ?? model : null));
   }, []);
 
   useEffect(() => {
@@ -139,10 +144,7 @@ export default function App() {
             data={pdfData}
             zoom={zoom}
             onPageCountChange={setPageCount}
-            onDocumentModelChange={(model) => {
-              setDocumentModel(model);
-              setOriginalModel((current) => current ?? model);
-            }}
+            onDocumentModelChange={handleDocumentModelChange}
           />
           <EditorLayer
             model={documentModel}
