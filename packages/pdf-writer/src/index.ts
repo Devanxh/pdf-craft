@@ -1,5 +1,6 @@
 import { PDFDocument, rgb, type PDFPage } from 'pdf-lib';
 import type { DocumentModel, ShapeElement, TextElement } from '@pdf-craft/document-model';
+import { changedElementIds, deletedElementIds, areElementsEqual } from '@pdf-craft/editor';
 import { getFont } from './fonts';
 
 const DEFAULT_FONT_SIZE = 12;
@@ -76,21 +77,46 @@ export type WritePdfOptions = {
 export async function writePdf(options: WritePdfOptions): Promise<Uint8Array> {
   const pdf = await PDFDocument.load(options.originalPdf);
 
-  if (pdf.getPageCount() !== options.originalModel.pages.length || pdf.getPageCount() !== options.currentModel.pages.length) {
+  if (
+    pdf.getPageCount() !== options.originalModel.pages.length ||
+    pdf.getPageCount() !== options.currentModel.pages.length
+  ) {
     throw new Error('PDF page count does not match the document model.');
   }
 
   options.originalModel.pages.forEach((originalPage, pageIndex) => {
     const page = pdf.getPage(pageIndex);
-    originalPage.elements.forEach((element) => {
-      if (element.type === 'text') coverTextElement(page, element);
-    });
+    const currentPage = options.currentModel.pages[pageIndex];
+    const changedIds = changedElementIds(originalPage.elements, currentPage.elements);
+    const deletedIds = deletedElementIds(originalPage.elements, currentPage.elements);
+    const currentById = new Map(currentPage.elements.map((element) => [element.id, element]));
+
+    for (const originalElement of originalPage.elements) {
+      const currentElement = currentById.get(originalElement.id);
+      const changed = changedIds.has(originalElement.id) || deletedIds.has(originalElement.id);
+
+      if (changed && originalElement.type === 'text') {
+        coverTextElement(page, originalElement);
+      }
+
+      if (changed && currentElement && originalElement.type === 'text' && currentElement.type === 'text') {
+        // The changed element is drawn below in the current-page pass.
+        // Keeping this condition explicit makes it clear that unchanged text is never redrawn.
+      }
+    }
   });
 
   for (const [pageIndex, modelPage] of options.currentModel.pages.entries()) {
+    const originalPage = options.originalModel.pages[pageIndex];
+    const originalById = new Map(originalPage.elements.map((element) => [element.id, element]));
     const page = pdf.getPage(pageIndex);
 
     for (const element of modelPage.elements) {
+      const original = originalById.get(element.id);
+      const changed = !original || !areElementsEqual(original, element);
+
+      if (!changed) continue;
+
       switch (element.type) {
         case 'text':
           await drawText(pdf, page, element);
@@ -100,7 +126,7 @@ export async function writePdf(options: WritePdfOptions): Promise<Uint8Array> {
           break;
         case 'image':
         case 'annotation':
-          // Images and annotation-specific PDF primitives are deferred to later milestones.
+          // Images and annotations are deferred to later milestones.
           break;
       }
     }
