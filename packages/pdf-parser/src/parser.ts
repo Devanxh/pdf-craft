@@ -1,4 +1,4 @@
-import type { PDFDocumentProxy, TextContent, TextItem } from 'pdfjs-dist';
+import type { PDFDocumentProxy } from 'pdfjs-dist';
 import {
   createDocument,
   createPage,
@@ -6,13 +6,29 @@ import {
   type DocumentModel,
 } from '@pdf-craft/document-model';
 
-function isTextItem(item: TextContent['items'][number]): item is TextItem {
-  return 'str' in item && 'transform' in item && 'width' in item && 'height' in item;
+type PdfTextItem = {
+  str: string;
+  transform: number[];
+  width: number;
+  height: number;
+};
+
+function isTextItem(item: unknown): item is PdfTextItem {
+  if (!item || typeof item !== 'object') return false;
+
+  const candidate = item as Record<string, unknown>;
+  return (
+    typeof candidate.str === 'string' &&
+    Array.isArray(candidate.transform) &&
+    candidate.transform.every((value) => typeof value === 'number') &&
+    typeof candidate.width === 'number' &&
+    typeof candidate.height === 'number'
+  );
 }
 
-function getTextBounds(item: TextItem, pageHeight: number) {
+function getTextBounds(item: PdfTextItem, pageHeight: number) {
   const [, b, , d, x, y] = item.transform;
-  const height = Math.max(Math.abs(item.height), Math.hypot(b, d), 1);
+  const height = Math.max(Math.abs(item.height), Math.hypot(b ?? 0, d ?? 0), 1);
   const width = Math.max(item.width, 1);
 
   return {

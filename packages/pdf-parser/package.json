@@ -6,7 +6,7 @@
   "main": "./src/index.ts",
   "types": "./src/index.ts",
   "dependencies": {
-    "@pdf-craft/document-model": "workspace:*",
+    "@pdf-craft/document-model": "0.0.0",
     "pdfjs-dist": "^5.4.54"
   }
 }
